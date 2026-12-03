@@ -130,7 +130,7 @@ footer { color: var(--niebla); font-size: 14px; border-top: 1px solid var(--mari
     <div class="marca">Lunaticool</div>
     <h1>Tu luna de nacimiento</h1>
     <p class="lead">Pon la fecha y mira cómo estaba la luna esa noche. La lámina la recibes en PDF y PNG, lista para imprimir en 20x30. De regalo, una versión para tus historias y otra para el feed de Instagram.</p>
-    <p class="precio"><span class="ahora">10 €</span> <s>15 €</s> <span class="nota">Precio de lanzamiento hasta el 30 de noviembre</span></p>
+    <p class="precio"><span class="ahora">15 €</span> <span class="nota">PDF y PNG para imprimir, más las versiones para Instagram</span></p>
   </header>
 
   <div class="grid">
@@ -186,11 +186,15 @@ footer { color: var(--niebla); font-size: 14px; border-top: 1px solid var(--mari
           <label for="cliente">Tu nombre
             <input type="text" id="cliente" maxlength="40" autocomplete="name">
           </label>
-          <label for="contacto">Tu Instagram o WhatsApp
-            <input type="text" id="contacto" maxlength="40" placeholder="@tuusuario o 600 000 000">
+          <label for="email">Tu email
+            <input type="email" id="email" maxlength="80" autocomplete="email" inputmode="email" placeholder="tu@email.com" required>
           </label>
         </div>
-        <p class="err" id="errDatos" hidden>Necesito tu nombre y cómo escribirte para mandarte la lámina.</p>
+        <label for="contacto"><span>Tu Instagram o WhatsApp <span class="opt">(opcional)</span></span>
+          <input type="text" id="contacto" maxlength="40" placeholder="@tuusuario o 600 000 000">
+        </label>
+        <p class="hint">La vista previa y la lámina te llegan por email.</p>
+        <p class="err" id="errDatos" hidden>Necesito tu nombre y un email válido para mandarte la lámina.</p>
       </fieldset>
 
       <fieldset>
@@ -202,8 +206,8 @@ footer { color: var(--niebla); font-size: 14px; border-top: 1px solid var(--mari
           <h3 id="envioTit">Pedido enviado</h3>
           <ol id="pasosOk">
             <li>Ya me ha llegado tu pedido.</li>
-            <li>Te escribo por Instagram o por WhatsApp con la vista previa de tu lámina.</li>
-            <li>Si te gusta, pagas y recibes tu lámina en PDF y PNG en menos de 24 horas.</li>
+            <li>Te mando por email la vista previa de tu lámina (mira también en promociones o spam).</li>
+            <li>Si te gusta, pagas por Bizum y recibes tu lámina en PDF y PNG en menos de 24 horas.</li>
           </ol>
           <ol id="pasosMal" hidden>
             <li>Copia el pedido.</li>
@@ -212,7 +216,7 @@ footer { color: var(--niebla); font-size: 14px; border-top: 1px solid var(--mari
           </ol>
           <pre id="resumen"></pre>
           <div class="pago">
-            <span>Pago después de ver la vista previa: <b>10 €</b></span>
+            <span>Pago después de ver la vista previa: <b>15 €</b></span>
             <span>Bizum al <b>658 022 522</b></span>
             <span id="revolut" hidden>Revolut: <b id="revolutDato"></b></span>
           </div>
@@ -243,7 +247,7 @@ const WHATSAPP = ''; // número con prefijo, sin espacios ni +, p. ej. '34600000
 const PEDIDO_URL = 'https://script.google.com/macros/s/AKfycbw6vPF2PqqIWMbISKCXZUrt0JoR1rMi0jc4bRazoBux0tn9QSeKihaMAhaMEExZNnTyyg/exec';
 const TELEGRAM = ''; // usuario de Telegram sin @, p. ej. 'lunaticool'
 const REVOLUT = ''; // usuario o enlace de Revolut
-const PRECIO = '10 € (precio de lanzamiento)';
+const PRECIO = '15 €';
 // Moon illuminated fraction + waxing flag (Meeus ch.48, low precision, < 0.5% error)
 function moonPhase(date) {
   const jd = date.getTime() / 86400000 + 2440587.5;
@@ -419,8 +423,10 @@ $('f').addEventListener('submit', async e => {
   const f = leerFecha();
   const nom = titulo($('nombres').value);
   const cli = $('cliente').value.trim(), con = $('contacto').value.trim();
-  $('errFecha').hidden = !!f; $('errNombres').hidden = !!nom; $('errDatos').hidden = !!(cli && con);
-  if (!f || !nom || !cli || !con) { ($('errFecha').hidden ? ($('errNombres').hidden ? $('cliente') : $('nombres')) : $('fecha')).focus(); return; }
+  const mail = $('email').value.trim().toLowerCase();
+  const mailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail);
+  $('errFecha').hidden = !!f; $('errNombres').hidden = !!nom; $('errDatos').hidden = !!(cli && mailOk);
+  if (!f || !nom || !cli || !mailOk) { ($('errFecha').hidden ? ($('errNombres').hidden ? (cli ? $('email') : $('cliente')) : $('nombres')) : $('fecha')).focus(); return; }
   const p = moonPhase(f.dt);
   const txt = [
     'Hola Lunaticool, quiero mi luna 🌙',
@@ -435,8 +441,16 @@ $('f').addEventListener('submit', async e => {
     'Regalo: versión para historias y para el feed',
     'Precio: ' + PRECIO,
     'Mi nombre: ' + cli,
-    'Contacto: ' + con
+    'Email: ' + mail,
+    'Contacto: ' + (con || mail)
   ].join('\n');
+  const datos = {
+    codigo: codigo(f, nom), ocasion,
+    fecha: f.y + '/' + f.m + '/' + f.d, hora: $('hora').value || '22:00',
+    fase: faseTexto(p), lugar: $('lugar').value.trim().replace(/\s+/g, ' '),
+    nombres: nom, abajo: frase($('frase').value), tamano: $('tamano').value.trim() || '20x30',
+    cliente: cli, email: mail, contacto: con, precio: PRECIO
+  };
   $('resumen').textContent = txt;
   if (TELEGRAM) { $('tg').href = 'https://t.me/' + TELEGRAM; $('tg').hidden = false; $('pasoChat').textContent = 'Pégalo en un mensaje a Lunaticool en Telegram (o en Instagram, @lunaticool.moon).'; }
   if (REVOLUT) { $('revolutDato').textContent = REVOLUT; $('revolut').hidden = false; }
@@ -447,7 +461,7 @@ $('f').addEventListener('submit', async e => {
   try {
     if (PEDIDO_URL) {
       // Google Apps Script: simple request (no CORS preflight); the answer is opaque, so reaching it counts as sent
-      await fetch(PEDIDO_URL, { method: 'POST', mode: 'no-cors', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ texto: txt }) });
+      await fetch(PEDIDO_URL, { method: 'POST', mode: 'no-cors', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ texto: txt, pedido: datos }) });
       ok = true;
     } else {
       const r = await fetch('/api/pedido', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto: txt }) });
